@@ -66,10 +66,11 @@ internal static class UnixFileLockInspector
         int id = 0;
         string name = "";
         bool confirmed = false;
-        foreach (string field in output.Split('\0'))
+        ReadOnlySpan<char> fields = output;
+        foreach (Range range in fields.Split('\0'))
         {
             // lsof places a newline between process/file sets even in NUL-delimited output.
-            ReadOnlySpan<char> value = field.AsSpan().TrimStart('\n');
+            ReadOnlySpan<char> value = fields[range].TrimStart('\n');
             if (value.IsEmpty)
                 continue;
             switch (value[0])
