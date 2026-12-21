@@ -62,7 +62,8 @@ internal static class UnixFileLockInspector
 
     internal static IReadOnlyList<FileLockProcess> Parse(string output)
     {
-        var processes = new SortedDictionary<int, FileLockProcess>();
+        FileLockProcess? first = null;
+        Dictionary<int, FileLockProcess>? processes = null;
         int id = 0;
         string name = "";
         bool confirmed = false;
@@ -93,15 +94,27 @@ internal static class UnixFileLockInspector
             }
         }
         Save();
-        return new List<FileLockProcess>(processes.Values);
+        if (processes is null)
+            return first is null ? Array.Empty<FileLockProcess>() : [first];
+
+        var result = new List<FileLockProcess>(processes.Values);
+        result.Sort(static (left, right) => left.ProcessId.CompareTo(right.ProcessId));
+        return result;
 
         void Save()
         {
-            if (id > 0)
+            if (id <= 0)
+                return;
+
+            if (first is null)
             {
-                bool previous = processes.TryGetValue(id, out FileLockProcess? existing) && existing.HasConfirmedLock;
-                processes[id] = new FileLockProcess(id, name, confirmed || previous);
+                first = new FileLockProcess(id, name, confirmed);
+                return;
             }
+
+            processes ??= new Dictionary<int, FileLockProcess> { [first.ProcessId] = first };
+            bool previous = processes.TryGetValue(id, out FileLockProcess? existing) && existing.HasConfirmedLock;
+            processes[id] = new FileLockProcess(id, name, confirmed || previous);
         }
     }
 }

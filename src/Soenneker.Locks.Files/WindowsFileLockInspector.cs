@@ -24,6 +24,7 @@ internal static unsafe partial class WindowsFileLockInspector
 
             uint count = 0;
             uint result = GetList(session, out uint needed, ref count, null, out _);
+            Span<RestartManagerProcessInfo> single = stackalloc RestartManagerProcessInfo[1];
             for (var attempt = 0; attempt < 10; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -32,7 +33,7 @@ internal static unsafe partial class WindowsFileLockInspector
                 if (result != 234) // ERROR_MORE_DATA
                     Check(result);
 
-                var buffer = new RestartManagerProcessInfo[checked((int)needed)];
+                Span<RestartManagerProcessInfo> buffer = needed == 1 ? single : new RestartManagerProcessInfo[checked((int)needed)];
                 count = (uint)buffer.Length;
                 fixed (RestartManagerProcessInfo* entries = buffer)
                 {
@@ -40,13 +41,20 @@ internal static unsafe partial class WindowsFileLockInspector
                     if (result != 0)
                         continue;
                     cancellationToken.ThrowIfCancellationRequested();
-                    var processes = new SortedDictionary<int, FileLockProcess>();
+                    if (count == 0)
+                        return Array.Empty<FileLockProcess>();
+                    if (count == 1)
+                        return [new FileLockProcess(checked((int)entries[0].ProcessId), new string(entries[0].ApplicationName), false)];
+
+                    var processes = new Dictionary<int, FileLockProcess>((int)count);
                     for (var i = 0; i < count; i++)
                     {
                         int id = checked((int)entries[i].ProcessId);
                         processes[id] = new FileLockProcess(id, new string(entries[i].ApplicationName), false);
                     }
-                    return new List<FileLockProcess>(processes.Values);
+                    var owners = new List<FileLockProcess>(processes.Values);
+                    owners.Sort(static (left, right) => left.ProcessId.CompareTo(right.ProcessId));
+                    return owners;
                 }
             }
             Check(result);
