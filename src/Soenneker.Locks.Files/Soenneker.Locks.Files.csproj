@@ -41,7 +41,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Utils.Runtime" Version="11.0.1221" />
+        <PackageReference Include="Soenneker.Utils.Runtime" Version="11.0.1224" />
     </ItemGroup>
 
     <ItemGroup>
