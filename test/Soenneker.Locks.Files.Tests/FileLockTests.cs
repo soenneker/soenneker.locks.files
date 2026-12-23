@@ -1,3 +1,6 @@
+using Soenneker.Utils.MemoryStream;
+using Microsoft.Extensions.Logging.Abstractions;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Threading;
@@ -7,12 +10,14 @@ namespace Soenneker.Locks.Files.Tests;
 
 public sealed class FileLockTests
 {
+    private static readonly IFileUtil _files = new Soenneker.Utils.File.FileUtil(NullLogger<Soenneker.Utils.File.FileUtil>.Instance, new MemoryStreamUtil());
+
     [Test]
     public async Task Bound_lock_is_reusable_with_using_await()
     {
         using var scope = new LockTestScope();
         Soenneker.Locks.Files.Abstract.IFileLock fileLock = new FileLock(scope.Path);
-        await Assert.That(File.Exists(scope.Path)).IsFalse();
+        await Assert.That(await _files.Exists(scope.Path)).IsFalse();
         using (await fileLock.Acquire(CancellationToken.None))
             await Assert.That(fileLock.TryAcquire()).IsNull();
         using (await fileLock.Acquire(TimeSpan.Zero))
@@ -59,16 +64,16 @@ public sealed class FileLockTests
         using (FileLockLease lease = await new FileLock(path).Acquire())
             await Assert.That(new FileLock(path).TryAcquire()).IsNull();
         using FileLockLease next = await new FileLock(path).Acquire(TimeSpan.Zero);
-        await Assert.That(File.Exists(path)).IsTrue();
+        await Assert.That(await _files.Exists(path)).IsTrue();
     }
 
     [Test]
     public async Task Existing_file_contents_are_preserved()
     {
         using var scope = new LockTestScope();
-        await File.WriteAllTextAsync(scope.Path, "keep this");
+        await _files.Write(scope.Path, "keep this");
         using (FileLockLease lease = await new FileLock(scope.Path).Acquire()) { }
-        await Assert.That(await File.ReadAllTextAsync(scope.Path)).IsEqualTo("keep this");
+        await Assert.That(await _files.Read(scope.Path)).IsEqualTo("keep this");
     }
 
     [Test]
@@ -89,7 +94,7 @@ public sealed class FileLockTests
             await Assert.That(new FileLock(scope.Path).TryAcquire()).IsNull();
         }
         finally { first.Dispose(); }
-        await Assert.That(File.Exists(scope.Path)).IsTrue();
+        await Assert.That(await _files.Exists(scope.Path)).IsTrue();
         using FileLockLease second = await new FileLock(scope.Path).Acquire(TimeSpan.Zero);
         first.Dispose();
         await first.DisposeAsync();
@@ -136,7 +141,7 @@ public sealed class FileLockTests
         using var scope = new LockTestScope();
         await Assert.That(async () => { using var unexpected = await new FileLock(scope.Path).Acquire(cancellationToken: new CancellationToken(true)); })
             .Throws<OperationCanceledException>();
-        await Assert.That(File.Exists(scope.Path)).IsFalse();
+        await Assert.That(await _files.Exists(scope.Path)).IsFalse();
     }
 
     [Test]
