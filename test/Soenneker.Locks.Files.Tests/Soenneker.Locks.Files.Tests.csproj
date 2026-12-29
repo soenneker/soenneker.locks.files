@@ -8,7 +8,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
-    <ItemGroup><PackageReference Include="TUnit" Version="1.95.10" />
+    <ItemGroup><PackageReference Include="TUnit" Version="1.96.0" />
     </ItemGroup>
 
     <ItemGroup>
@@ -26,6 +26,6 @@
         <Copy SourceFiles="@(WorkerFiles)" DestinationFolder="$(PublishDir)worker" />
     </Target>
     <ItemGroup>
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2415" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2417" />
     </ItemGroup>
 </Project>
